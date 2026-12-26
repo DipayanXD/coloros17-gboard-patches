@@ -426,6 +426,9 @@ public final class CouiGlassKeyDrawable extends Drawable {
                         : Math.min(cornerRadiusPx, Math.min(ow, oh) * 0.5f);
                 outline.setRoundRect(left, top, right, bottom, r);
             }
+            if (role == ROLE_LETTER || role == ROLE_MODIFIER || role == ROLE_SPACE) {
+                outline.setAlpha(0f);
+            }
         } else {
             outline.setEmpty();
         }

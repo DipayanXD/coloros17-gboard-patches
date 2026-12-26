@@ -1,5 +1,6 @@
 package dev.coloros17.gboard.extension.runtime;
 
+import android.animation.StateListAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -1290,6 +1291,35 @@ public final class ColorOs17KeyboardRuntime {
         v.setForeground(null);
     }
 
+    /**
+     * Suppresses native RenderNode elevation shadows on translucent glass keycaps (e.g. from
+     * Gboard bordered theme elevation rules) so HWUI shadow frames and inscribed-rect cutouts
+     * do not bleed through beneath CouiGlassKeyDrawable.
+     */
+    private static void clearElevationAndShadow(View v, SessionState state) {
+        float elevation = v.getElevation();
+        if (elevation != 0f) {
+            if (!state.originalElevations.containsKey(v)) {
+                state.originalElevations.put(v, elevation);
+            }
+            v.setElevation(0f);
+        }
+        float translationZ = v.getTranslationZ();
+        if (translationZ != 0f) {
+            if (!state.originalTranslationZs.containsKey(v)) {
+                state.originalTranslationZs.put(v, translationZ);
+            }
+            v.setTranslationZ(0f);
+        }
+        StateListAnimator animator = v.getStateListAnimator();
+        if (animator != null) {
+            if (!state.originalStateListAnimators.containsKey(v)) {
+                state.originalStateListAnimators.put(v, animator);
+            }
+            v.setStateListAnimator(null);
+        }
+    }
+
     private static void makeInnerSurfaceTransparent(View v, SessionState state) {
         Drawable bg = v.getBackground();
         if (bg == null) return;
@@ -1357,11 +1387,13 @@ public final class ColorOs17KeyboardRuntime {
         // Clear Gboard's Material backgroundTintList so it does not paint an opaque veil over glass.
         clearBackgroundTint(view, state);
 
-        // Remove Gboard's rectangular foreground ripple overlay so spotlight and neighbor glow read cleanly.
+        // Remove Gboard's rectangular foreground ripple overlay and native elevation shadow so
+        // spotlight, neighbor glow, and translucent glass fills render cleanly.
         if (role == CouiGlassKeyDrawable.ROLE_LETTER
                 || role == CouiGlassKeyDrawable.ROLE_MODIFIER
                 || role == CouiGlassKeyDrawable.ROLE_SPACE) {
             clearRedundantForeground(view, state);
+            clearElevationAndShadow(view, state);
         }
 
         glass.updateStyle(
@@ -2440,6 +2472,30 @@ public final class ColorOs17KeyboardRuntime {
         }
         state.originalBackgroundTints.clear();
 
+        for (Map.Entry<View, Float> e : state.originalElevations.entrySet()) {
+            try {
+                e.getKey().setElevation(e.getValue());
+            } catch (Throwable ignored) {
+            }
+        }
+        state.originalElevations.clear();
+
+        for (Map.Entry<View, Float> e : state.originalTranslationZs.entrySet()) {
+            try {
+                e.getKey().setTranslationZ(e.getValue());
+            } catch (Throwable ignored) {
+            }
+        }
+        state.originalTranslationZs.clear();
+
+        for (Map.Entry<View, StateListAnimator> e : state.originalStateListAnimators.entrySet()) {
+            try {
+                e.getKey().setStateListAnimator(e.getValue());
+            } catch (Throwable ignored) {
+            }
+        }
+        state.originalStateListAnimators.clear();
+
         for (TextView tv : state.subLabelViews.keySet()) {
             try {
                 tv.setAlpha(1f);
@@ -2506,6 +2562,9 @@ public final class ColorOs17KeyboardRuntime {
         final Map<View, Rect> originalPaddings = new IdentityHashMap<>();
         final Map<View, Float> originalAlphas = new IdentityHashMap<>();
         final Map<View, ColorStateList> originalBackgroundTints = new IdentityHashMap<>();
+        final Map<View, Float> originalElevations = new IdentityHashMap<>();
+        final Map<View, Float> originalTranslationZs = new IdentityHashMap<>();
+        final Map<View, StateListAnimator> originalStateListAnimators = new IdentityHashMap<>();
         final Map<View, Drawable> originalSurfaceBackgrounds = new IdentityHashMap<>();
         final Map<View, Drawable> replacedBackgrounds = new IdentityHashMap<>();
         final Map<View, Drawable> replacedForegrounds = new IdentityHashMap<>();
