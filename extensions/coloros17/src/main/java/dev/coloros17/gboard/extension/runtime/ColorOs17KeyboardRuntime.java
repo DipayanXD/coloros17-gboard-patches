@@ -225,9 +225,7 @@ public final class ColorOs17KeyboardRuntime {
             if (tf != null && tv.getTypeface() != tf) {
                 tv.setTypeface(tf);
             }
-            if (cfg.themeMode != ColorOs17Prefs.THEME_AUTO) {
-                tv.setTextColor(palette.primaryText);
-            }
+            tv.setTextColor(palette.primaryText);
         } else if (view instanceof ImageView img) {
             if (cfg.writingToolsGradientEnabled && isWritingToolsIcon(img)) {
                 float density = img.getResources().getDisplayMetrics().density;
@@ -241,10 +239,8 @@ public final class ColorOs17KeyboardRuntime {
                 }
                 return;
             }
-            if (cfg.themeMode != ColorOs17Prefs.THEME_AUTO) {
-                img.setImageTintList(ColorStateList.valueOf(palette.primaryText));
-                img.setColorFilter(palette.primaryText, PorterDuff.Mode.SRC_IN);
-            }
+            img.setImageTintList(ColorStateList.valueOf(palette.primaryText));
+            img.setColorFilter(palette.primaryText, PorterDuff.Mode.SRC_IN);
         } else if (view instanceof ViewGroup vg) {
             for (int i = 0, c = vg.getChildCount(); i < c; i++) {
                 stylePanelTextAndIcons(vg.getChildAt(i), palette, cfg, tf);
@@ -409,21 +405,18 @@ public final class ColorOs17KeyboardRuntime {
 
         // Fast steady-state check: skip work on idle typing frames.
         View cachedRoot = state.keyboardRoot != null ? state.keyboardRoot.get() : null;
-        boolean forceTextColors = cfg.themeMode != ColorOs17Prefs.THEME_AUTO;
         boolean canaryStale = false;
-        if (forceTextColors) {
-            TextView canary = state.tintCanary != null ? state.tintCanary.get() : null;
-            if (canary == null || !canary.isAttachedToWindow()
-                    || canary.getCurrentTextColor() != palette.primaryText) {
+        TextView canary = state.tintCanary != null ? state.tintCanary.get() : null;
+        if (canary == null || !canary.isAttachedToWindow()
+                || canary.getCurrentTextColor() != palette.primaryText) {
+            canaryStale = true;
+        }
+        if (!canaryStale) {
+            ImageView iconCanary = state.iconTintCanary != null ? state.iconTintCanary.get() : null;
+            if (iconCanary != null && iconCanary.isAttachedToWindow()
+                    && !(iconCanary.getDrawable() instanceof CouiVectorIcons.CouiIconDrawable)
+                    && iconCanary.getColorFilter() == null) {
                 canaryStale = true;
-            }
-            if (!canaryStale) {
-                ImageView iconCanary = state.iconTintCanary != null ? state.iconTintCanary.get() : null;
-                if (iconCanary != null && iconCanary.isAttachedToWindow()
-                        && !(iconCanary.getDrawable() instanceof CouiVectorIcons.CouiIconDrawable)
-                        && iconCanary.getColorFilter() == null) {
-                    canaryStale = true;
-                }
             }
         }
         if (!canaryStale && cfg.oppoIconsEnabled) {
@@ -810,10 +803,6 @@ public final class ColorOs17KeyboardRuntime {
         float circleGlow = keyContour ? palette.circleInnerGlowAlpha : 0f;
         float actionLine = keyContour ? palette.actionContourLineAlpha : 0f;
 
-        boolean forceTextColors = cfg.themeMode != ColorOs17Prefs.THEME_AUTO;
-        if (!forceTextColors) {
-            restoreTintedViews(state);
-        }
         if (!cfg.oppoIconsEnabled) {
             for (Map.Entry<TextView, Float> e : state.originalTextSizes.entrySet()) {
             try {
@@ -894,7 +883,7 @@ public final class ColorOs17KeyboardRuntime {
                         makeInnerSurfaceTransparent(v, state);
                     }
                     if (t.tag.contains(".keyboard-header-area")) {
-                        styleHeaderDescendants(v, forceTextColors, cfg.oppoIconsEnabled,
+                        styleHeaderDescendants(v, cfg.oppoIconsEnabled,
                                 cfg.writingToolsGradientEnabled, lettersUppercase,
                                 keyTypeface, iconColor, palette.secondaryText, density, state);
                     }
@@ -904,7 +893,7 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_LETTER,
                             palette.letterKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, false, palette, density, state);
-                    styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
+                    styleKeyContent(v, false, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
                     break;
 
@@ -912,7 +901,7 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_MODIFIER,
                             palette.modifierKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine * 0.90f, keyGlow * 0.85f, false, palette, density, state);
-                    styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
+                    styleKeyContent(v, false, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
                     break;
 
@@ -920,7 +909,7 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_SPACE,
                             palette.spaceKeyFill, palette.modifierActivatedFill,
                             keyRadiusPx, keyLine, keyGlow, cfg.spacebarWaveformEnabled, palette, density, state);
-                    styleKeyContent(v, true, forceTextColors, lettersUppercase, cfg, keyTypeface,
+                    styleKeyContent(v, true, lettersUppercase, cfg, keyTypeface,
                             palette.secondaryText, palette.secondaryText, density, state);
                     break;
 
@@ -946,13 +935,8 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(pillTarget, CouiGlassKeyDrawable.ROLE_CIRCLE_PILL,
                             palette.circlePillFill, palette.modifierActivatedFill,
                             999f, circleLine, circleGlow, false, palette, density, state);
-                    if (forceTextColors) {
-                        styleKeyContent(pillTarget, false, true, lettersUppercase, cfg, keyTypeface,
-                                palette.primaryText, palette.secondaryText, density, state);
-                    } else if (cfg.oppoIconsEnabled || cfg.writingToolsGradientEnabled) {
-                        applyOppoIconsInScope(pillTarget, iconColor, cfg.oppoIconsEnabled,
-                                cfg.writingToolsGradientEnabled, lettersUppercase, density, state);
-                    }
+                    styleKeyContent(pillTarget, false, lettersUppercase, cfg, keyTypeface,
+                            palette.primaryText, palette.secondaryText, density, state);
                     break;
                 }
 
@@ -973,7 +957,7 @@ public final class ColorOs17KeyboardRuntime {
                             isTextEdit ? keyLine : keyLine * 0.9f,
                             isTextEdit ? keyGlow : keyGlow * 0.85f,
                             false, palette, density, state);
-                    styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
+                    styleKeyContent(v, false, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
                     break;
                 }
@@ -1022,7 +1006,7 @@ public final class ColorOs17KeyboardRuntime {
                     applyGlassKey(v, CouiGlassKeyDrawable.ROLE_CHIP,
                             palette.chipFill, palette.modifierActivatedFill,
                             999f, keyLine * 0.95f, keyGlow * 0.90f, false, palette, density, state);
-                    styleKeyContent(v, false, forceTextColors, lettersUppercase, cfg, keyTypeface,
+                    styleKeyContent(v, false, lettersUppercase, cfg, keyTypeface,
                             palette.primaryText, palette.secondaryText, density, state);
                     break;
 
@@ -1756,7 +1740,6 @@ public final class ColorOs17KeyboardRuntime {
     private static void styleKeyContent(
             View keyBgView,
             boolean isSpaceBar,
-            boolean forceTextColors,
             boolean lettersUppercase,
             ColorOs17Prefs.Config cfg,
             Typeface keyTypeface,
@@ -1779,7 +1762,7 @@ public final class ColorOs17KeyboardRuntime {
                 }
             }
         }
-        styleKeyScopeRecursive(scope, keyBgView, isSpaceBar, forceTextColors, lettersUppercase, cfg,
+        styleKeyScopeRecursive(scope, keyBgView, isSpaceBar, lettersUppercase, cfg,
                 keyTypeface, primaryColor, secondaryColor, density, state);
     }
 
@@ -1787,7 +1770,6 @@ public final class ColorOs17KeyboardRuntime {
             View view,
             View keyBgView,
             boolean isSpaceBar,
-            boolean forceTextColors,
             boolean lettersUppercase,
             ColorOs17Prefs.Config cfg,
             Typeface keyTypeface,
@@ -1826,16 +1808,14 @@ public final class ColorOs17KeyboardRuntime {
             if (!isSubLabel) {
                 applyKeyFontScale(tv, cfg.keyFontScalePct, state);
             }
-            if (forceTextColors) {
-                int color = isSubLabel ? secondaryColor : primaryColor;
-                if (!state.originalTextColors.containsKey(tv)) {
-                    state.originalTextColors.put(tv, tv.getTextColors());
-                }
-                tv.setTextColor(color);
-                if (tag.contains(".label.for-function-key")
-                        || (state.tintCanary == null && !isSubLabel && tv.getText() != null && tv.getText().length() > 0)) {
-                    state.tintCanary = new WeakReference<>(tv);
-                }
+            int color = isSubLabel ? secondaryColor : primaryColor;
+            if (!state.originalTextColors.containsKey(tv)) {
+                state.originalTextColors.put(tv, tv.getTextColors());
+            }
+            tv.setTextColor(color);
+            if (tag.contains(".label.for-function-key")
+                    || (state.tintCanary == null && !isSubLabel && tv.getText() != null && tv.getText().length() > 0)) {
+                state.tintCanary = new WeakReference<>(tv);
             }
         } else if (view instanceof ImageView img) {
             if (isBackgroundOrBorderImageView(img, view == keyBgView, tag, isSpaceBar)) {
@@ -1847,19 +1827,17 @@ public final class ColorOs17KeyboardRuntime {
                     cfg.writingToolsGradientEnabled, lettersUppercase, density, state)) {
                 return;
             }
-            if (forceTextColors) {
-                if (!state.originalImageTints.containsKey(img)) {
-                    state.originalImageTints.put(img, img.getImageTintList());
-                }
-                img.setImageTintList(ColorStateList.valueOf(primaryColor));
-                img.setColorFilter(primaryColor, PorterDuff.Mode.SRC_IN);
-                if (tag.contains(".icon.for-function-key")) {
-                    state.iconTintCanary = new WeakReference<>(img);
-                }
+            if (!state.originalImageTints.containsKey(img)) {
+                state.originalImageTints.put(img, img.getImageTintList());
+            }
+            img.setImageTintList(ColorStateList.valueOf(primaryColor));
+            img.setColorFilter(primaryColor, PorterDuff.Mode.SRC_IN);
+            if (tag.contains(".icon.for-function-key")) {
+                state.iconTintCanary = new WeakReference<>(img);
             }
         } else if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
-                styleKeyScopeRecursive(group.getChildAt(i), keyBgView, isSpaceBar, forceTextColors,
+                styleKeyScopeRecursive(group.getChildAt(i), keyBgView, isSpaceBar,
                         lettersUppercase, cfg, keyTypeface, primaryColor, secondaryColor, density, state);
             }
         }
@@ -2200,7 +2178,6 @@ public final class ColorOs17KeyboardRuntime {
 
     private static void styleHeaderDescendants(
             View view,
-            boolean forceTextColors,
             boolean oppoIconsEnabled,
             boolean writingToolsGradient,
             boolean lettersUppercase,
@@ -2217,19 +2194,17 @@ public final class ColorOs17KeyboardRuntime {
             if (keyTypeface != null) {
                 applyKeyTypeface(tv, keyTypeface, state);
             }
-            if (forceTextColors) {
-                if (!state.originalTextColors.containsKey(tv)) {
-                    state.originalTextColors.put(tv, tv.getTextColors());
-                }
-                tv.setTextColor(primaryColor);
+            if (!state.originalTextColors.containsKey(tv)) {
+                state.originalTextColors.put(tv, tv.getTextColors());
             }
+            tv.setTextColor(primaryColor);
         } else if (view instanceof ImageView img) {
             if ((oppoIconsEnabled || writingToolsGradient)
                     && tryApplyOppoIcon(img, tag, primaryColor, oppoIconsEnabled,
                     writingToolsGradient, lettersUppercase, density, state)) {
                 return;
             }
-            if (forceTextColors && !isBackgroundOrBorderImageView(img, false, tag, false)) {
+            if (!isBackgroundOrBorderImageView(img, false, tag, false)) {
                 if (!state.originalImageTints.containsKey(img)) {
                     state.originalImageTints.put(img, img.getImageTintList());
                 }
@@ -2238,7 +2213,7 @@ public final class ColorOs17KeyboardRuntime {
             }
         } else if (view instanceof ViewGroup group) {
             for (int i = 0, c = group.getChildCount(); i < c; i++) {
-                styleHeaderDescendants(group.getChildAt(i), forceTextColors, oppoIconsEnabled,
+                styleHeaderDescendants(group.getChildAt(i), oppoIconsEnabled,
                         writingToolsGradient, lettersUppercase, keyTypeface, primaryColor,
                         secondaryColor, density, state);
             }
